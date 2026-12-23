@@ -1,5 +1,17 @@
 # firewall-simulator
 
+**Fire a pretend packet at your rules and see which one catches it.**
+
+<img src="docs/hero.svg" width="480" alt="A packet stopped by rule 1, so rule 5 is never reached">
+
+Test a rules file before it goes live. It only reads files: no network, nothing from this machine's firewall.
+
+**It models a list of rules, not a firewall.** See [What it cannot model](#what-it-cannot-model).
+
+## Try it
+
+Find the rules that can never fire:
+
 ```
 $ firewall-simulator lint samples/rules.toml
 7 rules in samples/rules.toml, default deny
@@ -11,18 +23,22 @@ $ firewall-simulator lint samples/rules.toml
              removing it changes nothing: the default would decide the same
 ```
 
-By [zxndmxn](https://github.com/zxndmxn) · [kamas.dev](https://kamas.dev)
+Check a file of packets:
 
-A command-line tool that answers "would this packet get through, and which rule
-decided?" from a rules file, so rules can be checked before they go live. It
-only reads files. It never opens a network connection or reads this machine's
-firewall.
-
-**It models a list of rules, not a firewall.** See [What it cannot model](#what-it-cannot-model).
+```
+$ firewall-simulator test samples/rules.toml samples/packets.toml
+5 packets against samples/rules.toml
+  ok    public https        ALLOW  rule 2 'web'
+  ok    https over IPv6     ALLOW  rule 2 'web'
+  ok    ssh from admin      ALLOW  rule 3 'admin-ssh'
+  ok    ssh from elsewhere  DENY   default
+  DIFF  partner https       DENY   rule 1 'block-bad-net'  (expected allow)
+1 of 5 differ
+```
 
 ## Install
 
-Python 3.12 or newer, no third-party packages at run time.
+Python 3.12+, no third-party packages.
 
 ```
 git clone https://github.com/zxndmxn/firewall-simulator
@@ -32,7 +48,7 @@ python3 -m firewall_simulator lint samples/rules.toml
 
 `pipx install .` adds the `firewall-simulator` command.
 
-## Usage
+## Use
 
 ```
 firewall-simulator packet RULES --protocol P --source A --destination B [--port N]
@@ -40,16 +56,30 @@ firewall-simulator test   RULES PACKETS
 firewall-simulator lint   RULES
 ```
 
-Each command takes `--json` and `--no-color`. `NO_COLOR` is honoured, and colour
-is only used on a terminal. `firewall-simulator --version` prints the version.
+## What it cannot model
 
-| Command | Exit 0 | Exit 1 | Exit 2 |
-|---------|--------|--------|--------|
-| `packet` | answered, allow **or** deny | | error |
-| `test` | every packet got its expected verdict | at least one differs | error |
-| `lint` | nothing found | shadowed or redundant rules | error |
+No connection state, no NAT, no vendor features, and no import from iptables or nftables. Test the real firewall too.
 
-### One packet
+<details>
+<summary><b>The full list</b></summary>
+
+- **Connection state.** There are no sessions, so reply traffic is not allowed
+  automatically. Each packet is judged alone.
+- **NAT.** Addresses and ports are matched as written; nothing is translated.
+- **Vendor quirks.** Implicit rules, rule groups and chains, jumps, `reject` or
+  `log` actions, last-match evaluation and anti-lockout rules are not modelled.
+- **Other matches.** Source ports, interfaces, direction, zones, ICMP types, TCP
+  flags, time of day, rate limits, names and address groups are not modelled.
+- **Routing and address families.** Whether a packet would arrive at the
+  firewall at all is not checked. An IPv4-mapped IPv6 address is treated as IPv6.
+
+It does not import iptables, nftables or any vendor's format. A verdict here is
+about your TOML file; test the real firewall too.
+
+</details>
+
+<details>
+<summary><b>One packet, every rule explained</b></summary>
 
 ```
 $ firewall-simulator packet samples/rules.toml --protocol tcp --source 198.51.100.99 --destination 192.0.2.20 --port 22
@@ -64,18 +94,10 @@ DENY  by the default, no rule matched
     7  drop-telnet    no: port 22 not in 23
 ```
 
-### A file of packets
+</details>
 
-```
-$ firewall-simulator test samples/rules.toml samples/packets.toml
-5 packets against samples/rules.toml
-  ok    public https        ALLOW  rule 2 'web'
-  ok    https over IPv6     ALLOW  rule 2 'web'
-  ok    ssh from admin      ALLOW  rule 3 'admin-ssh'
-  ok    ssh from elsewhere  DENY   default
-  DIFF  partner https       DENY   rule 1 'block-bad-net'  (expected allow)
-1 of 5 differ
-```
+<details>
+<summary><b>Packet and rules file format</b></summary>
 
 ```toml
 [[packets]]
@@ -87,7 +109,7 @@ port = 443                   # required for tcp, udp, sctp; not allowed otherwis
 expect = "allow"             # or "deny"
 ```
 
-## Rules file
+### Rules file
 
 Rules are read top to bottom and the first match wins. If none matches, the
 default decides.
@@ -112,7 +134,10 @@ ports = [80, "8000-8080"]    # destination ports; optional, tcp/udp/sctp only
 - Limits: 1 MiB per file, 1000 rules, 5000 packets, 256 entries per list.
 - Control and formatting characters are removed from anything printed from a file.
 
-## Shadowed and redundant
+</details>
+
+<details>
+<summary><b>Shadowed and redundant</b></summary>
 
 - **Shadowed**: no packet ever reaches the rule, because earlier rules take all
   of them. The rules that take them are named. They may act the same way or the
@@ -127,22 +152,24 @@ sampling. Each redundant finding holds **on its own**: remove one rule and run
 Very tangled rule sets can exceed the work limit. `lint` then exits 2 and says
 so instead of giving a partial answer.
 
-## What it cannot model
+</details>
 
-- **Connection state.** There are no sessions, so reply traffic is not allowed
-  automatically. Each packet is judged alone.
-- **NAT.** Addresses and ports are matched as written; nothing is translated.
-- **Vendor quirks.** Implicit rules, rule groups and chains, jumps, `reject` or
-  `log` actions, last-match evaluation and anti-lockout rules are not modelled.
-- **Other matches.** Source ports, interfaces, direction, zones, ICMP types, TCP
-  flags, time of day, rate limits, names and address groups are not modelled.
-- **Routing and address families.** Whether a packet would arrive at the
-  firewall at all is not checked. An IPv4-mapped IPv6 address is treated as IPv6.
+<details>
+<summary><b>Flags and exit codes</b></summary>
 
-It does not import iptables, nftables or any vendor's format. A verdict here is
-about your TOML file; test the real firewall too.
+Each command takes `--json` and `--no-color`. `NO_COLOR` is honoured, and colour
+is only used on a terminal. `firewall-simulator --version` prints the version.
 
-## Development
+| Command | Exit 0 | Exit 1 | Exit 2 |
+|---------|--------|--------|--------|
+| `packet` | answered, allow **or** deny | | error |
+| `test` | every packet got its expected verdict | at least one differs | error |
+| `lint` | nothing found | shadowed or redundant rules | error |
+
+</details>
+
+<details>
+<summary><b>Build and test</b></summary>
 
 ```
 python3 -m unittest
@@ -151,12 +178,10 @@ python3 -m unittest
 One test builds random rule sets on a small address space and checks the shadow
 and redundancy finder against trying every packet.
 
-## Rules
+</details>
 
-- Small, single-purpose, works end to end before it grows.
-- Tests for the core logic. No telemetry.
-- Use only on systems you own or are authorized to test.
+---
 
-## License
+Use it only on systems you own or are authorized to test.
 
-MIT
+By [zxndmxn](https://github.com/zxndmxn) · [kamas.dev](https://kamas.dev) · [MIT](LICENSE)
