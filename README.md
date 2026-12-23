@@ -11,7 +11,7 @@ $ firewall-simulator lint samples/rules.toml
              removing it changes nothing: the default would decide the same
 ```
 
-By [zxndmxn](https://github.com/zxndmxn)
+By [zxndmxn](https://github.com/zxndmxn) · [kamas.dev](https://kamas.dev)
 
 A command-line tool that answers "would this packet get through, and which rule
 decided?" from a rules file, so rules can be checked before they go live. It
