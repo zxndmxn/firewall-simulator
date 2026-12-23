@@ -1,0 +1,57 @@
+# Documentation addresses only (RFC 5737 and RFC 3849).
+default = "deny"
+
+[[rules]]
+name = "block-bad-net"
+action = "deny"
+protocol = "any"
+source = "203.0.113.0/24"
+destination = "any"
+
+[[rules]]
+name = "web"
+action = "allow"
+protocol = "tcp"
+source = "any"
+destination = ["192.0.2.10", "2001:db8:1::10"]
+ports = [80, 443]
+
+[[rules]]
+name = "admin-ssh"
+action = "allow"
+protocol = "tcp"
+source = "198.51.100.0/28"
+destination = "192.0.2.0/24"
+ports = [22]
+
+[[rules]]
+name = "dns"
+action = "allow"
+protocol = "udp"
+source = "192.0.2.0/24"
+destination = "192.0.2.53"
+ports = [53]
+
+[[rules]]
+name = "partner-https"
+action = "allow"
+protocol = "tcp"
+source = "203.0.113.7"
+destination = "192.0.2.10"
+ports = [443]
+
+[[rules]]
+name = "office-web"
+action = "allow"
+protocol = "tcp"
+source = "198.51.100.0/24"
+destination = "192.0.2.10"
+ports = [443]
+
+[[rules]]
+name = "drop-telnet"
+action = "deny"
+protocol = "tcp"
+source = "any"
+destination = "any"
+ports = [23]

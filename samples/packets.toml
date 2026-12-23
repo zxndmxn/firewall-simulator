@@ -1,0 +1,39 @@
+[[packets]]
+name = "public https"
+protocol = "tcp"
+source = "198.51.100.200"
+destination = "192.0.2.10"
+port = 443
+expect = "allow"
+
+[[packets]]
+name = "https over IPv6"
+protocol = "tcp"
+source = "2001:db8:2::5"
+destination = "2001:db8:1::10"
+port = 443
+expect = "allow"
+
+[[packets]]
+name = "ssh from admin"
+protocol = "tcp"
+source = "198.51.100.5"
+destination = "192.0.2.20"
+port = 22
+expect = "allow"
+
+[[packets]]
+name = "ssh from elsewhere"
+protocol = "tcp"
+source = "198.51.100.99"
+destination = "192.0.2.20"
+port = 22
+expect = "deny"
+
+[[packets]]
+name = "partner https"
+protocol = "tcp"
+source = "203.0.113.7"
+destination = "192.0.2.10"
+port = 443
+expect = "allow"

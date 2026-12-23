@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "firewall-simulator"
+version = "0.1.0"
+description = "Test firewall rules against packets before they go live."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+firewall-simulator = "firewall_simulator.cli:main"
+
+[tool.setuptools]
+packages = ["firewall_simulator"]
