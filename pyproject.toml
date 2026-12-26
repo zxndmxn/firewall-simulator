@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "firewall-simulator"
-version = "0.1.0"
+version = "0.1.1"
 description = "Test firewall rules against packets before they go live."
 readme = "README.md"
 license = { text = "MIT" }

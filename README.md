@@ -46,7 +46,15 @@ cd firewall-simulator
 python3 -m firewall_simulator lint samples/rules.toml
 ```
 
-`pipx install .` adds the `firewall-simulator` command.
+`pipx install .` adds the `firewall-simulator` command. You can also install the packaged release.
+
+```sh
+release=https://github.com/zxndmxn/firewall-simulator/releases/download/v0.1.1
+curl -fsSLO "$release/firewall-simulator-0.1.1.tar.gz"
+curl -fsSLO "$release/SHA256SUMS"
+sha256sum -c SHA256SUMS
+pipx install ./firewall-simulator-0.1.1.tar.gz
+```
 
 ## Use
 
