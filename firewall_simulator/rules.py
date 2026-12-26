@@ -5,6 +5,7 @@ touch. Addresses, protocols and ports are all stored that way.
 """
 
 import ipaddress
+import re
 import tomllib
 from dataclasses import dataclass
 
@@ -15,6 +16,10 @@ MAX_RULES = 1000
 MAX_PACKETS = 5000
 MAX_LIST = 256
 MAX_NAME = 100
+# tomllib's time and memory grow with the square of a dotted key's length, so a
+# small file could take gigabytes. No rules file needs deep keys.
+MAX_DOTS = 100
+_QUOTED = re.compile(r'''"(?:\\.|[^"\\\n])*"|'[^'\n]*'|#.*''')
 
 ACTIONS = ("allow", "deny")
 FAMILIES = (4, 6)
@@ -93,7 +98,10 @@ def read_toml(path):
     if len(data) > MAX_BYTES:
         raise InputError(f"{path}: larger than {MAX_BYTES} bytes")
     try:
-        return tomllib.loads(data.decode("utf-8-sig"))
+        text = data.decode("utf-8-sig")
+        if any(_QUOTED.sub("", line).count(".") > MAX_DOTS for line in text.split("\n")):
+            raise InputError(f"{path}: a line has a key nested too deeply")
+        return tomllib.loads(text)
     except UnicodeDecodeError:
         raise InputError(f"{path}: not UTF-8 text") from None
     except (tomllib.TOMLDecodeError, ValueError, RecursionError) as error:
