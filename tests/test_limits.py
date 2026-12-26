@@ -23,3 +23,14 @@ class DeepKeys(unittest.TestCase):
         text = ('default = "deny"  # 1.2.3.4\n[[rules]]\nname = "a.b"\naction = "allow"\n'
                 f'protocol = "tcp"\nsource = [{hosts}]\ndestination = "any"\n')
         self.assertEqual(len(self.load(text).rules), 1)
+
+    def test_multiline_rule_names_still_load(self):
+        for delimiter in ('"""', "'''"):
+            with self.subTest(delimiter=delimiter):
+                text = (
+                    'default = "deny"\n[[rules]]\n'
+                    f'name = {delimiter}Example\n{"." * 101}\n{delimiter}\n'
+                    'action = "allow"\nprotocol = "tcp"\n'
+                    'source = "any"\ndestination = "any"\n'
+                )
+                self.assertEqual(len(self.load(text).rules), 1)

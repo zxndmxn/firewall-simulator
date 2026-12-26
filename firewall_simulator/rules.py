@@ -19,7 +19,41 @@ MAX_NAME = 100
 # tomllib's time and memory grow with the square of a dotted key's length, so a
 # small file could take gigabytes. No rules file needs deep keys.
 MAX_DOTS = 100
-_QUOTED = re.compile(r'''"(?:\\.|[^"\\\n])*"|'[^'\n]*'|#.*''')
+_PUNCTUATION = re.compile(r"""["'#.,=\n]""")
+_STRING_END = {
+    '"': re.compile(r'\\[^\n]|"|\n'),
+    "'": re.compile(r"'|\n"),
+    '"""': re.compile(r'\\[\s\S]|"{3,5}'),
+    "'''": re.compile(r"'{3,5}"),
+}
+
+
+def has_deep_key(text):
+    """Count dots outside strings and comments before handing TOML to tomllib."""
+    pos = dots = 0
+    while token := _PUNCTUATION.search(text, pos):
+        char = token[0]
+        pos = token.end()
+        if char in ('"', "'"):
+            delim = char * 3 if text.startswith(char * 3, token.start()) else char
+            pos = token.start() + len(delim)
+            for end in _STRING_END[delim].finditer(text, pos):
+                if not end[0].startswith("\\"):
+                    pos = end.end()
+                    break
+            else:
+                # An unterminated string is reported by tomllib.
+                return False
+        elif char == "#":
+            newline = text.find("\n", pos)
+            pos = len(text) if newline < 0 else newline
+        elif char == ".":
+            dots += 1
+            if dots > MAX_DOTS:
+                return True
+        else:
+            dots = 0
+    return False
 
 ACTIONS = ("allow", "deny")
 FAMILIES = (4, 6)
@@ -99,8 +133,8 @@ def read_toml(path):
         raise InputError(f"{path}: larger than {MAX_BYTES} bytes")
     try:
         text = data.decode("utf-8-sig")
-        if any(_QUOTED.sub("", line).count(".") > MAX_DOTS for line in text.split("\n")):
-            raise InputError(f"{path}: a line has a key nested too deeply")
+        if has_deep_key(text):
+            raise InputError(f"{path}: a key is nested too deeply")
         return tomllib.loads(text)
     except UnicodeDecodeError:
         raise InputError(f"{path}: not UTF-8 text") from None
